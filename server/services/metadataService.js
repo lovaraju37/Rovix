@@ -184,6 +184,24 @@ const VIDEO_PROVIDERS = [
         thumbnail: null
       };
     }
+  },
+  {
+    id: 'redgifs',
+    // redgifs.com/ifr/slug | redgifs.com/watch/slug
+    match: (url) => {
+      const u = new URL(url);
+      const host = u.hostname.replace(/^www\./, '');
+      if (host !== 'redgifs.com') return null;
+
+      const [, type, id] = u.pathname.split('/');
+      if (!['ifr', 'watch'].includes(type) || !id || !/^[\w-]+$/.test(id)) return null;
+
+      return {
+        platform: 'redgifs',
+        embedUrl: `https://www.redgifs.com/ifr/${id}`,
+        thumbnail: null
+      };
+    }
   }
 ];
 

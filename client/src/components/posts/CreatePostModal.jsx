@@ -204,6 +204,8 @@ const CreatePostModal = ({ open, onClose, onPostCreated, selectedCommunityId = '
     }
   };
 
+  if (!open) return null;
+
   return (
     <>
       {/* Backdrop */}
@@ -355,7 +357,7 @@ const CreatePostModal = ({ open, onClose, onPostCreated, selectedCommunityId = '
                     <div className="relative">
                       <Link2 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-dark-text/40" />
                       <input
-                        type="url"
+                        type="text"
                         value={url}
                         onChange={(e) => { setUrl(e.target.value); setPreview(null); setPreviewError(''); lastFetchedUrl.current = ''; }}
                         placeholder="https://example.com/article"
@@ -376,10 +378,10 @@ const CreatePostModal = ({ open, onClose, onPostCreated, selectedCommunityId = '
                     <div className="relative">
                       <Video className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-dark-text/40" />
                       <input
-                        type="url"
+                        type="text"
                         value={url}
                         onChange={(e) => { setUrl(e.target.value); setPreview(null); setPreviewError(''); lastFetchedUrl.current = ''; }}
-                        placeholder="YouTube link, iframe code or direct image URL"
+                        placeholder="YouTube or Redgifs link, iframe code or direct image URL"
                         className="w-full bg-dark-surface border border-dark-border py-3 pl-11 pr-10 rounded-lg text-dark-heading text-sm placeholder:text-dark-text/30 focus:outline-none focus:border-dark-accent transition-all"
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -389,7 +391,7 @@ const CreatePostModal = ({ open, onClose, onPostCreated, selectedCommunityId = '
                       </div>
                     </div>
                     <p className="text-xs text-dark-text/40">
-                      YouTube videos are embedded. Direct image URLs are previewed inline.
+                      YouTube and Redgifs videos are embedded. Direct image URLs are previewed inline.
                       Direct uploads arrive with the media module.
                     </p>
                   </>

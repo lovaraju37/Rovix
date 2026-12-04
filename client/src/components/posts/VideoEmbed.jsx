@@ -7,6 +7,7 @@ const PLATFORM_LABELS = {
   dailymotion: 'Dailymotion',
   twitch: 'Twitch',
   streamable: 'Streamable',
+  redgifs: 'Redgifs',
   custom: 'Embedded video',
   direct: 'Direct video'
 };
