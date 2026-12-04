@@ -15,16 +15,16 @@ Render generates `JWT_SECRET` for the service. `PORT` is assigned by Render.
 
 1. Import the repository and set the Vercel project Root Directory to `client`.
 2. Set the build command to `npm run build` and the output directory to `dist`.
-3. Add `VITE_API_URL` with the API URL plus `/api`, for example `https://rovix-api.onrender.com/api`.
+3. Add `VITE_API_URL` with your Render API URL, for example `https://rovix-backend-2dik.onrender.com/api`. The frontend appends `/api` if it is omitted.
 4. Deploy and note the production frontend origin, for example `https://rovix.vercel.app`.
 
 [`client/vercel.json`](./client/vercel.json) rewrites client-side routes to `index.html`. The build fails if `VITE_API_URL` is missing.
 
 ## 3. Finish API configuration
 
-In the Render service environment, set `CORS_ORIGIN` to the exact Vercel origin, including `https://` and without a trailing slash. Multiple allowed origins can be comma-separated. Redeploy the API after changing the value.
+The Render Blueprint allows the current frontend origin, `https://rovix-hazel.vercel.app`. If the Vercel domain changes, update `CORS_ORIGIN` in `render.yaml` to the exact origin (including `https://`, without a trailing slash) and redeploy the API. Multiple allowed origins can be comma-separated.
 
-For local development, copy `server/.env.example` to `server/.env` and `client/.env.example` to `client/.env`, then replace the MongoDB and email placeholders. Keep real credentials in provider environment settings or local ignored `.env` files; do not commit them.
+For local development, set `VITE_API_URL=http://localhost:5000/api` in `client/.env`. Configure `server/.env` with `MONGODB_URI`, `JWT_SECRET`, `EMAIL_FROM`, `EMAIL_APP_PASSWORD`, and `CORS_ORIGIN=http://localhost:5173`. Keep real credentials in provider environment settings or local ignored `.env` files; do not commit them.
 
 The API health check is available at `/health`. MongoDB must be connected for it to return HTTP 200.
 
