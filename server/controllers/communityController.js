@@ -1,5 +1,35 @@
 const Community = require('../models/Community');
 const Membership = require('../models/Membership');
+const multer = require('multer');
+const cloudinaryService = require('../services/cloudinaryService');
+
+const COMMUNITY_IMAGE_LIMIT = 5 * 1024 * 1024;
+const parseCommunityImages = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: COMMUNITY_IMAGE_LIMIT, files: 2, fields: 5, fieldSize: 2048, parts: 7 },
+  fileFilter: (req, file, callback) => {
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowedTypes.includes(file.mimetype)) {
+      return callback(new Error('Images must be JPEG, PNG, WebP, or GIF files'));
+    }
+    return callback(null, true);
+  }
+}).fields([
+  { name: 'icon', maxCount: 1 },
+  { name: 'banner', maxCount: 1 }
+]);
+
+exports.parseCommunityImages = (req, res, next) => {
+  parseCommunityImages(req, res, (error) => {
+    if (!error) return next();
+    const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    return res.status(status).json({
+      message: error.code === 'LIMIT_FILE_SIZE'
+        ? 'Each community image must be 5 MB or smaller'
+        : error.message
+    });
+  });
+};
 
 exports.createCommunity = async (req, res) => {
   try {
@@ -105,6 +135,79 @@ exports.getCommunity = async (req, res) => {
   } catch (error) {
     console.error('GetCommunity error:', error);
     res.status(500).json({ message: 'Could not load the community' });
+  }
+};
+
+exports.updateCommunity = async (req, res) => {
+  try {
+    const community = await Community.findById(req.params.id);
+    if (!community) return res.status(404).json({ message: 'Community not found' });
+    if (String(community.creator) !== String(req.user._id)) {
+      return res.status(403).json({ message: 'Only the community creator can change its settings' });
+    }
+
+    const updates = {};
+    if (req.body.name !== undefined) {
+      const name = String(req.body.name).trim();
+      if (name.length < 3 || name.length > 21 || !/^[a-zA-Z0-9_]+$/.test(name)) {
+        return res.status(400).json({
+          message: 'Community name must be 3–21 characters and use only letters, numbers, and underscores'
+        });
+      }
+
+      const duplicate = await Community.findOne({ name, _id: { $ne: community._id } });
+      if (duplicate) return res.status(409).json({ message: 'That community name is already taken' });
+      updates.name = name;
+    }
+
+    if (req.body.description !== undefined) {
+      const description = String(req.body.description).trim();
+      if (!description) return res.status(400).json({ message: 'Description is required' });
+      if (description.length > 500) {
+        return res.status(400).json({ message: 'Description cannot exceed 500 characters' });
+      }
+      updates.description = description;
+    }
+
+    if (req.body.preference !== undefined) {
+      const preference = String(req.body.preference).trim();
+      if (!preference) return res.status(400).json({ message: 'Please choose what the community is about' });
+      updates.preference = preference;
+    }
+
+    if (req.body.removeIcon === 'true') updates.icon = '';
+    if (req.body.removeBanner === 'true') updates.banner = '';
+
+    const icon = req.files?.icon?.[0];
+    const banner = req.files?.banner?.[0];
+    if (icon) updates.icon = await cloudinaryService.uploadImage(icon);
+    if (banner) updates.banner = await cloudinaryService.uploadImage(banner);
+
+    const updatedCommunity = await Community.findByIdAndUpdate(
+      community._id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).populate('creator', 'username avatar').lean();
+    if (!updatedCommunity) return res.status(404).json({ message: 'Community not found' });
+
+    const membership = await Membership.findOne({
+      user: req.user._id,
+      community: community._id
+    }).lean();
+
+    res.json({
+      ...updatedCommunity,
+      isJoined: Boolean(membership),
+      membershipRole: membership?.role || null
+    });
+  } catch (error) {
+    console.error('UpdateCommunity error:', error);
+    if (error.code === 11000) {
+      return res.status(409).json({ message: 'That community name is already taken' });
+    }
+    res.status(error.status || 500).json({
+      message: error.status ? error.message : 'Could not update community settings'
+    });
   }
 };
 

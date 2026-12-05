@@ -8,6 +8,8 @@ const {
   getJoinedCommunities,
   getSuggestedCommunities,
   getCommunity,
+  updateCommunity,
+  parseCommunityImages,
   joinCommunity,
   leaveCommunity
 } = require('../controllers/communityController');
@@ -18,6 +20,7 @@ router.get('/joined', getJoinedCommunities);
 router.get('/suggestions', getSuggestedCommunities);
 router.get('/', getCommunities);
 router.post('/', createCommunity);
+router.put('/:id/settings', parseCommunityImages, updateCommunity);
 router.get('/:id', getCommunity);
 router.post('/:id/join', joinCommunity);
 router.delete('/:id/join', leaveCommunity);

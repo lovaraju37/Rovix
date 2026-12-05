@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Loader2, MoreVertical, PlusSquare, Users, Pencil, Share2, Flag } from 'lucide-react';
+import { Loader2, MoreVertical, PlusSquare, Users, Settings, Share2, Flag } from 'lucide-react';
 import Layout from '../components/layout/Layout';
 import PostCard from '../components/posts/PostCard';
+import CommunitySettingsModal from '../components/communities/CommunitySettingsModal';
 import api from '../utils/api';
 import { useAuth } from '../context/authHook';
 import { useCreatePost } from '../context/createPostHook';
@@ -18,6 +19,7 @@ const Community = () => {
   const [postsLoading, setPostsLoading] = useState(true);
   const [joining, setJoining] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -150,8 +152,12 @@ const Community = () => {
                 {menuOpen && (
                   <div className="absolute right-0 top-12 z-30 w-44 rounded-xl border border-dark-border bg-dark-bg py-1.5 shadow-2xl">
                     {isCreator && (
-                      <button className="flex w-full items-center gap-2 px-3 py-2 text-sm text-dark-text hover:bg-dark-border">
-                        <Pencil className="h-4 w-4" /> Edit community
+                      <button
+                        type="button"
+                        onClick={() => { setMenuOpen(false); setSettingsOpen(true); }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-sm text-dark-text hover:bg-dark-border"
+                      >
+                        <Settings className="h-4 w-4" /> Community settings
                       </button>
                     )}
                     <button className="flex w-full items-center gap-2 px-3 py-2 text-sm text-dark-text hover:bg-dark-border">
@@ -219,6 +225,13 @@ const Community = () => {
           </div>
         )}
       </div>
+      {settingsOpen && (
+        <CommunitySettingsModal
+          community={community}
+          onClose={() => setSettingsOpen(false)}
+          onSaved={(updated) => setCommunity((current) => ({ ...current, ...updated }))}
+        />
+      )}
     </Layout>
   );
 };

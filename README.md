@@ -7,7 +7,8 @@ Rovix uses a Vite/React frontend and an Express/MongoDB API. The supported deplo
 1. Create a Render Blueprint from this repository; Render will read [`render.yaml`](./render.yaml) and use `server/` as the service root.
 2. Set `MONGODB_URI` to the production MongoDB connection string.
 3. Set `EMAIL_FROM` and `EMAIL_APP_PASSWORD` to the Gmail account and app password used for verification emails.
-4. Deploy the service and note its public URL, for example `https://rovix-api.onrender.com`.
+4. Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` from your Cloudinary dashboard to enable community icon and backdrop uploads. Keep the API secret only in Render, never in the frontend.
+5. Deploy the service and note its public URL, for example `https://rovix-api.onrender.com`.
 
 Render generates `JWT_SECRET` for the service. `PORT` is assigned by Render.
 
@@ -24,7 +25,7 @@ Render generates `JWT_SECRET` for the service. `PORT` is assigned by Render.
 
 The Render Blueprint allows the current frontend origin, `https://rovix-hazel.vercel.app`. If the Vercel domain changes, update `CORS_ORIGIN` in `render.yaml` to the exact origin (including `https://`, without a trailing slash) and redeploy the API. Multiple allowed origins can be comma-separated.
 
-For local development, set `VITE_API_URL=http://localhost:5000/api` in `client/.env`. Configure `server/.env` with `MONGODB_URI`, `JWT_SECRET`, `EMAIL_FROM`, `EMAIL_APP_PASSWORD`, and `CORS_ORIGIN=http://localhost:5173`. Keep real credentials in provider environment settings or local ignored `.env` files; do not commit them.
+For local development, set `VITE_API_URL=http://localhost:5000/api` in `client/.env`. Configure `server/.env` with `MONGODB_URI`, `JWT_SECRET`, `EMAIL_FROM`, `EMAIL_APP_PASSWORD`, and `CORS_ORIGIN=http://localhost:5173`. Set the Cloudinary credentials there as well to test community image uploads locally. Keep real credentials in provider environment settings or local ignored `.env` files; do not commit them.
 
 The API health check is available at `/health`. MongoDB must be connected for it to return HTTP 200.
 
