@@ -66,6 +66,33 @@ exports.getCommunities = async (req, res) => {
   }
 };
 
+exports.getJoinedCommunities = async (req, res) => {
+  try {
+    const communityIds = await Membership.distinct('community', { user: req.user._id });
+    const communities = await Community.find({ _id: { $in: communityIds } })
+      .sort({ name: 1 })
+      .lean();
+    res.json(communities);
+  } catch (error) {
+    console.error('GetJoinedCommunities error:', error);
+    res.status(500).json({ message: 'Could not load your communities' });
+  }
+};
+
+exports.getSuggestedCommunities = async (req, res) => {
+  try {
+    const communityIds = await Membership.distinct('community', { user: req.user._id });
+    const communities = await Community.find({ _id: { $nin: communityIds } })
+      .sort({ membersCount: -1, createdAt: -1 })
+      .limit(20)
+      .lean();
+    res.json(communities);
+  } catch (error) {
+    console.error('GetSuggestedCommunities error:', error);
+    res.status(500).json({ message: 'Could not load community suggestions' });
+  }
+};
+
 exports.getCommunity = async (req, res) => {
   try {
     const community = await Community.findById(req.params.id)

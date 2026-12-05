@@ -1,3 +1,4 @@
+
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
@@ -12,6 +13,12 @@ const requiredEnvironmentVariables = ['MONGODB_URI', 'JWT_SECRET'];
 
 if (process.env.NODE_ENV === 'production') {
   requiredEnvironmentVariables.push('EMAIL_FROM', 'EMAIL_APP_PASSWORD', 'CORS_ORIGIN');
+  requiredEnvironmentVariables.push(
+    'GOOGLE_CLIENT_ID',
+    'GOOGLE_CLIENT_SECRET',
+    'GOOGLE_CALLBACK_URL',
+    'FRONTEND_URL'
+  );
 }
 
 const missingEnvironmentVariables = requiredEnvironmentVariables.filter(
@@ -45,6 +52,7 @@ app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/metadata', require('./routes/metadataRoutes'));
 app.use('/api/posts', require('./routes/postRoutes'));
 app.use('/api/communities', require('./routes/communityRoutes'));
+app.use('/api/search', require('./routes/searchRoutes'));
 
 // Basic Route
 app.get('/', (req, res) => {

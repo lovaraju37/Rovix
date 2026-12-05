@@ -26,6 +26,7 @@ const PostCard = ({ post, onPostUpdated, onPostDeleted }) => {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [gifOpen, setGifOpen] = useState(false);
   const [actionError, setActionError] = useState('');
 
   const isOwner = Boolean(user && (
@@ -47,6 +48,7 @@ const PostCard = ({ post, onPostUpdated, onPostDeleted }) => {
   };
 
   const { title, content, url, postType, metadata, author, community, commentCount, tags, createdAt } = post;
+  const isGifThumbnail = /\.gif(?:[?#]|$)/i.test(metadata?.thumbnail || '');
 
   const handleEdit = async () => {
     if (!editTitle.trim()) {
@@ -102,8 +104,44 @@ const PostCard = ({ post, onPostUpdated, onPostDeleted }) => {
     };
   }, [menuOpen]);
 
+  useEffect(() => {
+    if (!gifOpen) return;
+
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setGifOpen(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [gifOpen]);
+
   return (
     <>
+      {gifOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Full-screen GIF: ${title}`}
+          onClick={() => setGifOpen(false)}
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/90 p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setGifOpen(false)}
+            aria-label="Close GIF"
+            className="absolute right-4 top-4 rounded-full bg-black/60 p-3 text-white hover:bg-black/80"
+          >
+            <X className="h-6 w-6" />
+          </button>
+          <img
+            src={metadata.thumbnail}
+            alt={title}
+            referrerPolicy="no-referrer"
+            onClick={(event) => event.stopPropagation()}
+            className="max-h-[90vh] max-w-[95vw] object-contain"
+          />
+        </div>
+      )}
+
       {deleteModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4">
           <div
@@ -165,14 +203,32 @@ const PostCard = ({ post, onPostUpdated, onPostDeleted }) => {
         )}
 
         {postType === 'link' && metadata?.thumbnail && (
-          <a href={url} target="_blank" rel="noopener noreferrer">
-            <img
-              src={metadata.thumbnail}
-              alt=""
-              className="w-full h-48 object-cover"
-              onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }}
-            />
-          </a>
+          isGifThumbnail ? (
+            <button
+              type="button"
+              onClick={() => setGifOpen(true)}
+              aria-label="Open GIF full screen"
+              className="block w-full cursor-zoom-in bg-black"
+            >
+              <img
+                src={metadata.thumbnail}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="max-h-[70vh] w-full object-contain"
+                onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }}
+              />
+            </button>
+          ) : (
+            <a href={url} target="_blank" rel="noopener noreferrer" className="block bg-black">
+              <img
+                src={metadata.thumbnail}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="max-h-[70vh] w-full object-contain"
+                onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }}
+              />
+            </a>
+          )
         )}
 
         <div className="p-4">

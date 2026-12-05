@@ -19,3 +19,11 @@ services:
         sync: false
       - key: CORS_ORIGIN
         value: https://rovix-hazel.vercel.app
+      - key: FRONTEND_URL
+        value: https://rovix-hazel.vercel.app
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CALLBACK_URL
+        value: https://rovix-backend-2dik.onrender.com/api/auth/google/callback

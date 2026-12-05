@@ -55,5 +55,6 @@ const postSchema = new mongoose.Schema({
 
 // Index for search
 postSchema.index({ title: 'text', content: 'text' });
+postSchema.index({ author: 1 });
 
 module.exports = mongoose.model('Post', postSchema);

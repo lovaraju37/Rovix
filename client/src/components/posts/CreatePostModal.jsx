@@ -446,7 +446,12 @@ const CreatePostModal = ({ open, onClose, onPostCreated, selectedCommunityId = '
 
                 {!previewLoading && preview && preview.postType === 'image' && (
                   <div className="bg-dark-bg border border-dark-border rounded-xl overflow-hidden">
-                    <img src={preview.image} alt={preview.title} className="w-full max-h-72 object-contain bg-black/40" />
+                    <img
+                      src={preview.image}
+                      alt={preview.title}
+                      referrerPolicy="no-referrer"
+                      className="w-full max-h-72 object-contain bg-black/40"
+                    />
                   </div>
                 )}
 
@@ -461,6 +466,7 @@ const CreatePostModal = ({ open, onClose, onPostCreated, selectedCommunityId = '
                       <img
                         src={preview.image}
                         alt=""
+                        referrerPolicy="no-referrer"
                         className="w-full h-40 object-cover"
                         onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       />

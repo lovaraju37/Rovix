@@ -1,5 +1,6 @@
 const Post = require('../models/Post');
 const Community = require('../models/Community');
+const Membership = require('../models/Membership');
 const metadataService = require('../services/metadataService');
 
 // @desc    Create a post
@@ -40,6 +41,7 @@ exports.createPost = async (req, res) => {
     // --- Fetch metadata / detect type ---
     let postType = 'link';
     let metadata = {};
+    let postUrl = validatedUrl;
 
     const directVideo = metadataService.isDirectVideoUrl(validatedUrl);
     const video = directVideo
@@ -59,9 +61,11 @@ exports.createPost = async (req, res) => {
     // Fetch OG metadata for link posts (and videos, to get thumbnail/title)
     try {
       const ogData = await metadataService.getPreview(validatedUrl);
+      postUrl = ogData.url || validatedUrl;
       metadata.thumbnail = ogData.image || metadata.thumbnail || '';
       metadata.siteName = ogData.siteName || '';
-      if (video) {
+      if (ogData.postType === 'video') {
+        postType = 'video';
         metadata.embedUrl = ogData.embedUrl || metadata.embedUrl;
         metadata.videoPlatform = ogData.videoPlatform || metadata.videoPlatform;
       }
@@ -81,7 +85,7 @@ exports.createPost = async (req, res) => {
     const post = await Post.create({
       title: title.trim(),
       content: description?.trim() || '',
-      url: validatedUrl,
+      url: postUrl,
       postType,
       metadata,
       tags: cleanTags,
@@ -120,7 +124,9 @@ exports.getPosts = async (req, res) => {
     const limit = Math.min(parseInt(req.query.limit) || 20, 50);
     const skip = (page - 1) * limit;
 
-    const filter = req.query.communityId ? { community: req.query.communityId } : {};
+    const filter = req.query.communityId
+      ? { community: req.query.communityId }
+      : { community: { $in: await Membership.distinct('community', { user: req.user._id }) } };
     const sort = req.query.sort === 'top'
       ? { 'votes.score': -1, createdAt: -1 }
       : req.query.sort === 'oldest'

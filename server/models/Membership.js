@@ -22,5 +22,6 @@ const membershipSchema = new mongoose.Schema({
 
 // Compound index to prevent multiple memberships for same user in same community
 membershipSchema.index({ user: 1, community: 1 }, { unique: true });
+membershipSchema.index({ community: 1 });
 
 module.exports = mongoose.model('Membership', membershipSchema);

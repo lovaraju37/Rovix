@@ -1,10 +1,21 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth');
-const { checkCommunityName, createCommunity, getCommunities, getCommunity, joinCommunity, leaveCommunity } = require('../controllers/communityController');
+const {
+  checkCommunityName,
+  createCommunity,
+  getCommunities,
+  getJoinedCommunities,
+  getSuggestedCommunities,
+  getCommunity,
+  joinCommunity,
+  leaveCommunity
+} = require('../controllers/communityController');
 
 router.use(protect);
 router.get('/name-available', checkCommunityName);
+router.get('/joined', getJoinedCommunities);
+router.get('/suggestions', getSuggestedCommunities);
 router.get('/', getCommunities);
 router.post('/', createCommunity);
 router.get('/:id', getCommunity);

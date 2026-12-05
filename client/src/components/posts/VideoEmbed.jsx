@@ -8,6 +8,8 @@ const PLATFORM_LABELS = {
   twitch: 'Twitch',
   streamable: 'Streamable',
   redgifs: 'Redgifs',
+  pornhub: 'Pornhub',
+  reddit: 'Reddit',
   custom: 'Embedded video',
   direct: 'Direct video'
 };
@@ -63,6 +65,27 @@ const VideoEmbed = ({ embedUrl, thumbnail, title = 'Video', platform, url }) => 
           preload="metadata"
           className="h-full w-full"
           aria-label={title}
+        />
+      </div>
+    );
+  }
+
+  if (platform === 'pornhub') {
+    // Pornhub GIF stream URLs are short-lived and may be restricted to the request IP.
+    return <IFrame src={embedUrl} title={title} />;
+  }
+
+  if (platform === 'reddit') {
+    return (
+      <div className="w-full bg-dark-bg">
+        <iframe
+          src={embedUrl}
+          title={title}
+          className="h-[480px] w-full"
+          frameBorder="0"
+          allow={ALLOW}
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
         />
       </div>
     );

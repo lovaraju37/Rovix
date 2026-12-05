@@ -3,11 +3,16 @@ import Layout from '../components/layout/Layout';
 import PostCard from '../components/posts/PostCard';
 import { useCreatePost } from '../context/createPostHook';
 import api from '../utils/api';
-import { Loader2, PlusSquare } from 'lucide-react';
+import { Loader2, PlusSquare, Users } from 'lucide-react';
 
 const Home = () => {
   const { openCreatePost } = useCreatePost();
   const [posts, setPosts] = useState([]);
+  const [followedCommunities, setFollowedCommunities] = useState([]);
+  const [suggestedCommunities, setSuggestedCommunities] = useState([]);
+  const [communitiesLoading, setCommunitiesLoading] = useState(true);
+  const [communitiesError, setCommunitiesError] = useState('');
+  const [joiningCommunityId, setJoiningCommunityId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
@@ -30,18 +35,56 @@ const Home = () => {
     }
   }, []);
 
+  const fetchCommunities = useCallback(async () => {
+    setCommunitiesLoading(true);
+    setCommunitiesError('');
+    try {
+      const { data: joined } = await api.get('/communities/joined');
+      setFollowedCommunities(joined);
+      if (joined.length === 0) {
+        const { data: suggestions } = await api.get('/communities/suggestions');
+        setSuggestedCommunities(suggestions);
+      } else {
+        setSuggestedCommunities([]);
+      }
+    } catch (err) {
+      setCommunitiesError(err.response?.data?.message || 'Could not load communities');
+    } finally {
+      setCommunitiesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    const loadInitialPosts = async () => {
+    const loadHome = async () => {
       await Promise.resolve();
-      await fetchPosts(1);
+      await Promise.all([fetchPosts(1), fetchCommunities()]);
     };
 
-    void loadInitialPosts();
-  }, [fetchPosts]);
+    void loadHome();
+  }, [fetchCommunities, fetchPosts]);
+
+  const handleFollowCommunity = async (community) => {
+    if (joiningCommunityId) return;
+    setJoiningCommunityId(community._id);
+    setCommunitiesError('');
+    try {
+      await api.post(`/communities/${community._id}/join`);
+      setFollowedCommunities((current) => [...current, community]);
+      setSuggestedCommunities((current) => current.filter((item) => item._id !== community._id));
+      await fetchPosts(1);
+    } catch (err) {
+      setCommunitiesError(err.response?.data?.message || 'Could not follow this community');
+    } finally {
+      setJoiningCommunityId('');
+    }
+  };
 
   // Called by CreatePostModal on success — prepend the new post
   const handlePostCreated = (newPost) => {
-    setPosts((prev) => [newPost, ...prev]);
+    const communityId = newPost.community?._id || newPost.community;
+    if (followedCommunities.some((community) => String(community._id) === String(communityId))) {
+      setPosts((prev) => [newPost, ...prev]);
+    }
   };
 
   return (
@@ -56,10 +99,85 @@ const Home = () => {
         </div>
 
         {/* Loading */}
-        {loading && (
+        {(loading || communitiesLoading) && (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="w-8 h-8 text-dark-accent animate-spin" />
           </div>
+        )}
+
+        {!communitiesLoading && communitiesError && (
+          <div className="rounded-2xl border border-dark-border bg-dark-surface p-6 text-center">
+            <p className="mb-4 text-red-400">{communitiesError}</p>
+            <button
+              type="button"
+              onClick={fetchCommunities}
+              className="rounded-xl bg-dark-border px-4 py-2 text-sm text-dark-heading transition-colors hover:bg-dark-border/60"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!communitiesLoading && !communitiesError && followedCommunities.length === 0 && (
+          <section className="space-y-4">
+            <div>
+              <h2 className="text-xl font-bold text-dark-heading">Find communities to follow</h2>
+              <p className="mt-1 text-sm text-dark-text/50">
+                Follow a community to start seeing its posts in your home feed.
+              </p>
+            </div>
+
+            {suggestedCommunities.length > 0 ? (
+              <div className="-mx-4 overflow-x-auto px-4 pb-3 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+                <div className="flex w-max gap-4">
+                  {suggestedCommunities.map((community) => (
+                    <article
+                      key={community._id}
+                      className="w-72 shrink-0 overflow-hidden rounded-2xl border border-dark-border bg-dark-surface"
+                    >
+                      <div className="h-36 overflow-hidden bg-gradient-to-br from-dark-accent/30 to-dark-border">
+                        {(community.banner || community.icon) && (
+                          <img
+                            src={community.banner || community.icon}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                            onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                          />
+                        )}
+                      </div>
+                      <div className="space-y-3 p-4">
+                        <div>
+                          <h3 className="truncate font-semibold text-dark-heading">r/{community.name}</h3>
+                          <p className="mt-1 line-clamp-3 min-h-[3.75rem] text-sm text-dark-text/60">
+                            {community.description}
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="flex items-center gap-1.5 text-xs text-dark-text/40">
+                            <Users className="h-3.5 w-3.5" />
+                            {community.membersCount || 0} members
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleFollowCommunity(community)}
+                            disabled={Boolean(joiningCommunityId)}
+                            className="rounded-lg bg-dark-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-dark-accent/90 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {joiningCommunityId === community._id ? 'Following...' : 'Follow'}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dark-border bg-dark-surface p-8 text-center">
+                <p className="text-sm text-dark-text/50">There are no communities to suggest yet.</p>
+              </div>
+            )}
+          </section>
         )}
 
         {/* Error */}
@@ -76,14 +194,14 @@ const Home = () => {
         )}
 
         {/* Empty state */}
-        {!loading && !error && posts.length === 0 && (
+        {!loading && !communitiesLoading && !error && followedCommunities.length > 0 && posts.length === 0 && (
           <div className="bg-dark-surface border border-dark-border rounded-2xl p-12 flex flex-col items-center text-center space-y-4">
             <div className="w-16 h-16 rounded-full bg-dark-accent/10 flex items-center justify-center">
               <PlusSquare className="w-7 h-7 text-dark-accent" />
             </div>
-            <h2 className="text-xl font-semibold text-dark-heading">Nothing here yet</h2>
+            <h2 className="text-xl font-semibold text-dark-heading">No posts in your communities yet</h2>
             <p className="text-dark-text/50 max-w-sm text-sm">
-              Be the first — share an interesting link or embed a video.
+              Be the first to share something with one of the communities you follow.
             </p>
             <button
               onClick={() => openCreatePost(handlePostCreated)}

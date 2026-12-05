@@ -7,11 +7,13 @@ import Home from './pages/Home';
 import Register from './pages/Register';
 import Login from './pages/Login';
 import VerifyOTP from './pages/VerifyOTP';
+import OAuthCallback from './pages/OAuthCallback';
 import Profile from './pages/Profile';
 import Settings from './pages/Settings';
 import ComingSoon from './pages/ComingSoon';
 import Onboarding from './pages/Onboarding';
 import Community from './pages/Community';
+import Search from './pages/Search';
 import { useAuth } from './context/authHook';
 import './App.css';
 
@@ -50,8 +52,10 @@ function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
           <Route path="/verify-otp" element={<VerifyOTP />} />
+          <Route path="/oauth/callback" element={<OAuthCallback />} />
           <Route path="/onboarding" element={<RequireOnboarding><Onboarding /></RequireOnboarding>} />
           <Route path="/community/:id" element={<RequireAuth><Community /></RequireAuth>} />
+          <Route path="/search" element={<RequireAuth><Search /></RequireAuth>} />
         </Routes>
       </div>
     </Router>

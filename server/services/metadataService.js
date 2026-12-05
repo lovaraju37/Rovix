@@ -2,7 +2,7 @@
 // Modular: VIDEO_PROVIDERS makes it easy to add vimeo/streamable etc. later.
 
 const FETCH_TIMEOUT_MS = 8000;
-const MAX_HTML_BYTES = 1024 * 1024; // 1 MB — enough for <head>, stops runaway reads
+const MAX_HTML_BYTES = 2 * 1024 * 1024; // Bound page metadata and media scanning
 
 // ---- URL and iframe input normalization ----------------------------------
 
@@ -202,6 +202,50 @@ const VIDEO_PROVIDERS = [
         thumbnail: null
       };
     }
+  },
+  {
+    id: 'pornhub',
+    // GIF pages expose an embedgif player rather than a directly embeddable image.
+    match: (url) => {
+      const u = new URL(url);
+      const host = u.hostname.replace(/^(www\.|m\.)/, '');
+      if (host !== 'pornhub.com') return null;
+
+      const id = u.pathname.match(/^\/gif\/(\d+)(?:\/|$)/)?.[1];
+      if (!id) return null;
+
+      return {
+        platform: 'pornhub',
+        embedUrl: `https://www.pornhub.com/embedgif/${id}`,
+        thumbnail: null
+      };
+    }
+  },
+  {
+    id: 'reddit',
+    match: (url) => {
+      const u = new URL(url);
+      const host = u.hostname.replace(/^(www\.|old\.|np\.)/, '');
+      if (host !== 'reddit.com' && host !== 'redd.it') return null;
+
+      const postId = u.pathname.match(/\/comments\/([a-z0-9]+)/i)?.[1]
+        || (host === 'redd.it' ? u.pathname.match(/^\/([a-z0-9]+)\/?$/i)?.[1] : null);
+      if (!postId) return null;
+
+      const embedPath = host === 'redd.it'
+        ? `/comments/${postId}/`
+        : `${u.pathname.endsWith('/') ? u.pathname : `${u.pathname}/`}`;
+      const embedUrl = new URL(`https://www.redditmedia.com${embedPath}`);
+      embedUrl.searchParams.set('ref_source', 'embed');
+      embedUrl.searchParams.set('ref', 'share');
+      embedUrl.searchParams.set('embed', 'true');
+
+      return {
+        platform: 'reddit',
+        embedUrl: embedUrl.toString(),
+        thumbnail: null
+      };
+    }
   }
 ];
 
@@ -251,7 +295,7 @@ const decodeEntities = (str) =>
 /**
  * Fetch the page (up to MAX_HTML_BYTES) and pull out Open Graph / fallback meta.
  */
-const fetchHtml = async (url) => {
+const fetchHtml = async (url, includeBody = false) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
@@ -281,8 +325,11 @@ const fetchHtml = async (url) => {
       if (done) break;
       received += value.length;
       html += decoder.decode(value, { stream: true });
-      // OG tags live in <head>; 1 MB is plenty, and we can stop early
-      if (received >= MAX_HTML_BYTES || /<\/head>/i.test(html)) {
+      // GIF pages may place the animated source well after their Open Graph metadata.
+      const headEnd = html.search(/<\/head>/i);
+      const hasAnimatedImage = headEnd !== -1
+        && /<img\b[^>]*\bsrc\s*=\s*(["'])[^"']*\.gif(?:[?#][^"']*)?\1/i.test(html.slice(headEnd));
+      if (received >= MAX_HTML_BYTES || (headEnd !== -1 && (!includeBody || hasAnimatedImage))) {
         reader.cancel().catch(() => {});
         break;
       }
@@ -326,6 +373,18 @@ const absoluteUrl = (maybeRelative, base) => {
   }
 };
 
+const extractAnimatedImage = (html, base) => {
+  const imageTags = html.match(/<img\b[^>]*>/gi) || [];
+  for (const tag of imageTags) {
+    const source = tag.match(/\bsrc\s*=\s*(["'])(.*?)\1/i)?.[2];
+    if (!source || !/\.gif(?:[?#]|$)/i.test(source)) continue;
+
+    const image = absoluteUrl(decodeEntities(source), base);
+    if (/^https?:\/\//i.test(image)) return image;
+  }
+  return '';
+};
+
 const hostnameOf = (url) => {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -334,12 +393,45 @@ const hostnameOf = (url) => {
   }
 };
 
+const resolveRedditRedirect = async (url) => {
+  const parsed = new URL(url);
+  if (!['google.com', 'www.google.com'].includes(parsed.hostname.toLowerCase())
+    || !['/goto', '/url'].includes(parsed.pathname)) {
+    return url;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  let response;
+  try {
+    response = await fetch(url, {
+      signal: controller.signal,
+      redirect: 'manual',
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    });
+
+    const location = response.headers.get('location');
+    if (!location) return url;
+
+    const destination = exports.validateUrl(new URL(location, url).toString());
+    const destinationHost = new URL(destination).hostname.toLowerCase();
+    if (destinationHost === 'reddit.com' || destinationHost.endsWith('.reddit.com')) {
+      return destination;
+    }
+    return url;
+  } finally {
+    response?.body?.cancel().catch(() => {});
+    clearTimeout(timer);
+  }
+};
+
 /**
  * Build a link preview for any URL. Returns:
  * { postType, url, title, description, image, siteName, videoPlatform?, embedUrl? }
  */
 exports.getPreview = async (rawUrl) => {
-  const url = exports.validateUrl(rawUrl);
+  const validatedUrl = exports.validateUrl(rawUrl);
+  const url = await resolveRedditRedirect(validatedUrl);
 
   // Video link? (YouTube etc.)
   const video = exports.detectVideo(url);
@@ -377,8 +469,9 @@ exports.getPreview = async (rawUrl) => {
   }
 
   // Regular link — fetch and parse Open Graph
-  const html = await fetchHtml(url);
+  const html = await fetchHtml(url, true);
   const metas = parseMetaTags(html);
+  const animatedImage = extractAnimatedImage(html, url);
 
   const title =
     metas['og:title'] ||
@@ -387,11 +480,11 @@ exports.getPreview = async (rawUrl) => {
     hostnameOf(url);
 
   return {
-    postType: 'link',
+    postType: animatedImage ? 'image' : 'link',
     url,
     title: decodeEntities(title),
     description: metas['og:description'] || metas['description'] || '',
-    image: absoluteUrl(metas['og:image'] || metas['twitter:image'], url),
+    image: animatedImage || absoluteUrl(metas['og:image'] || metas['twitter:image'], url),
     siteName: metas['og:site_name'] || hostnameOf(url)
   };
 };

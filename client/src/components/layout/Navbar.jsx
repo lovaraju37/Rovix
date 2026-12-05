@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
-import { Search, Bell, Plus, User, LogOut, Settings, ChevronDown, Menu } from 'lucide-react';
+import { Bell, Plus, User, LogOut, Settings, ChevronDown, Menu } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import appLogo from '../../assets/logos/AppIcon.png';
 import { useAuth } from '../../context/authHook';
 import { useCreatePost } from '../../context/createPostHook';
 import MobileSidebar from './MobileSidebar';
+import SearchBox from './SearchBox';
 
 const initialsOf = (username = '') => username.replace(/^user_/, '').slice(0, 2).toUpperCase();
 
@@ -52,14 +53,10 @@ const Navbar = () => {
 
       {/* Center: Search */}
       <div className="flex-1 max-w-xl mx-4">
-        <div className="relative group">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-dark-text/50 group-focus-within:text-dark-accent transition-colors" />
-          <input
-            type="text"
-            placeholder="Search communities, posts..."
-            className="w-full bg-dark-bg border border-dark-border py-2 pl-10 pr-4 rounded-full text-dark-text focus:outline-none focus:border-dark-accent transition-all text-sm"
-          />
-        </div>
+        <SearchBox
+          key={location.search}
+          initialQuery={new URLSearchParams(location.search).get('q') || ''}
+        />
       </div>
 
       {/* Right: Actions */}
